@@ -1,0 +1,16 @@
+name: paragony_mobile
+description: Domowe paragony i Google Sheets
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  image_picker: ^1.1.2
+  path_provider: ^2.1.5
+  flutter_secure_storage: ^9.2.4
+  uuid: ^4.5.1
+flutter:
+  uses-material-design: true
