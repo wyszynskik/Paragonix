@@ -1,0 +1,69 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Create Flutter project and apply app files
+        run: |
+          mkdir -p /tmp/flutter_build
+          flutter create --platforms=android,ios --org pl.paragonix /tmp/flutter_build/paragony_mobile
+          cp pubspec.yaml /tmp/flutter_build/paragony_mobile/pubspec.yaml
+          rm -rf /tmp/flutter_build/paragony_mobile/lib
+          cp -r lib /tmp/flutter_build/paragony_mobile/lib
+
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          gradle_file = Path("/tmp/flutter_build/paragony_mobile/android/app/build.gradle")
+          if not gradle_file.exists():
+              gradle_file = Path("/tmp/flutter_build/paragony_mobile/android/app/build.gradle.kts")
+          text = gradle_file.read_text(encoding="utf-8")
+          text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 23").replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 23")
+          gradle_file.write_text(text, encoding="utf-8")
+
+          manifest = Path("/tmp/flutter_build/paragony_mobile/android/app/src/main/AndroidManifest.xml")
+          m_text = manifest.read_text(encoding="utf-8")
+          if "android.permission.INTERNET" not in m_text:
+              m_text = m_text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
+          if 'android:allowBackup="false"' not in m_text:
+              if 'android:allowBackup="' in m_text:
+                  import re
+                  m_text = re.sub(r'android:allowBackup="[^"]*"', 'android:allowBackup="false"', m_text)
+              else:
+                  m_text = m_text.replace("<application", '<application android:allowBackup="false"', 1)
+          manifest.write_text(m_text, encoding="utf-8")
+          EOF
+
+      - name: Install dependencies, analyze and build APK
+        working-directory: /tmp/flutter_build/paragony_mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paragony-mobile-apk
+          path: /tmp/flutter_build/paragony_mobile/build/app/outputs/flutter-apk/app-release.apk
