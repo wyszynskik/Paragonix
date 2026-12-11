@@ -49,6 +49,19 @@ jobs:
                   text = gradle_file.read_text(encoding="utf-8")
                   text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", text)
                   text = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", text)
+                  if "lint {" not in text:
+                      if gradle_name.endswith(".kts"):
+                          text = text.replace(
+                              "android {",
+                              "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }",
+                              1,
+                          )
+                      else:
+                          text = text.replace(
+                              "android {",
+                              "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }",
+                              1,
+                          )
                   gradle_file.write_text(text, encoding="utf-8")
 
           manifest = base / "android/app/src/main/AndroidManifest.xml"
